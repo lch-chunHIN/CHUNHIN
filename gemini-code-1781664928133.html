@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>歐洲騎士成長記 - 課堂全屏互動遊戲 V4</title>
+    <style>
+        :root {
+            --primary: #d4af37;
+            --primary-dark: #aa8614;
+            --bg-dark: #121212;
+            --text-light: #ffffff;
+            --danger: #ff4d4d;
+            --success: #2ecc71;
+            
+            /* 階級邊框色彩 */
+            --border-page: #7f8c8d; 
+            --border-squire: #cd7f32; 
+            --border-preknight: #e5e4e2; 
+            --border-knight: #f1c40f; 
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Microsoft JhengHei', 'Heiti TC', sans-serif;
+        }
+
+        body {
+            background-color: #000;
+            color: var(--text-light);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* 16:9 專用容器 */
+        #game-container {
+            width: 100vw;
+            height: 56.25vw; 
+            max-width: 177.78vh;
+            max-height: 100vh;
+            background: radial-gradient(circle, #2c1f11 0%, #0a0805 100%);
+            border: 5px solid var(--border-page);
+            box-shadow: 0 0 35px rgba(0,0,0,0.9);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: border-color 0.5s, box-shadow 0.5s;
+        }
+
+        .gold-glow {
+            animation: goldPulse 1.5s infinite alternate;
+        }
+        @keyframes goldPulse {
+            0% { border-color: #aa8614; box-shadow: 0 0 20px rgba(170,134,20,0.6); }
+            100% { border-color: #f1c40f; box-shadow: 0 0 45px rgba(241,196,15,1); }
+        }
+
+        /* 工具欄 */
+        .utility-bar {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            display: flex;
+            gap: 12px;
+            z-index: 100;
+        }
+
+        .util-btn {
+            background: rgba(0,0,0,0.7);
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 10px 20px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        .util-btn:hover {
+            background: var(--primary);
+            color: black;
+        }
+
+        /* 遊戲場景通用 */
+        .screen {
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            position: relative;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        h1 {
+            font-size: 3.8rem;
+            color: var(--primary);
+            text-shadow: 3px 3px 12px rgba(0,0,0,0.9);
+            margin-bottom: 25px;
+            text-align: center;
+            font-weight: 900;
+        }
+
+        .btn-large {
+            background: linear-gradient(135deg, #f1c40f 0%, #aa8614 100%);
+            color: #000;
+            font-size: 2.2rem;
+            font-weight: bold;
+            padding: 18px 60px;
+            border: 2px solid #fff;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+            transition: transform 0.1s;
+        }
+
+        .btn-large:active {
+            transform: scale(0.96);
+        }
+
+        .intro-box {
+            background: rgba(0, 0, 0, 0.85);
+            border: 3px solid var(--primary);
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 85%;
+            font-size: 1.4rem;
+            line-height: 1.8;
+            margin-bottom: 25px;
+            box-shadow: inset 0 0 20px rgba(212,175,55,0.2);
+        }
+
+        /* 徽章選擇 */
+        .crest-container {
+            display: flex;
+            gap: 60px;
+            margin-top: 20px;
+        }
+
+        .crest-card {
+            background: rgba(255,255,255,0.04);
+            border: 3px solid #666;
+            border-radius: 20px;
+            padding: 25px;
+            width: 240px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .crest-card:hover {
+            border-color: var(--primary);
+            background: rgba(241,196,15,0.15);
+            transform: translateY(-8px);
+        }
+
+        .crest-icon {
+            font-size: 5.5rem;
+            margin-bottom: 15px;
+        }
+
+        /* 上下分屏佈局 */
+        .game-layout {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .top-panel {
+            flex: 4.5;
+            background: linear-gradient(180deg, rgba(20,20,20,0.8) 0%, rgba(10,10,10,0.95) 100%);
+            border-bottom: 4px solid var(--primary);
+            display: flex;
+            padding: 20px 30px;
+            position: relative;
+        }
+
+        .status-left {
+            flex: 7;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .info-dashboard {
+            display: flex;
+            gap: 40px;
+            align-items: center;
+        }
+
+        .info-block {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid #444;
+            padding: 10px 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .info-label {
+            font-size: 1.1rem;
+            color: #bbb;
+            margin-bottom: 3px;
+        }
+
+        .info-value {
+            font-size: 2.5rem;
+            font-weight: 900;
+            text-shadow: 2px 2px 5px #000;
+        }
+
+        .progress-row {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 1.4rem;
+            margin-top: 10px;
+        }
+
+        .exp-container {
+            flex-grow: 1;
+            background: #151515;
+            height: 30px;
+            border-radius: 15px;
+            border: 2px solid #444;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .exp-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #3498db, #2ecc71);
+            transition: width 0.3s ease;
+        }
+
+        .status-right {
+            flex: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-left: 3px dashed #444;
+            padding-left: 20px;
+        }
+
+        .avatar-container {
+            font-size: 4.8rem;
+            background: rgba(0,0,0,0.6);
+            width: 120px;
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 4px solid var(--border-page);
+            margin-bottom: 8px;
+            position: relative;
+        }
+
+        .flash-active {
+            animation: avatarFlash 0.3s ease 4;
+        }
+        @keyframes avatarFlash {
+            0% { transform: scale(1); background: rgba(255,255,255,0.4); }
+            50% { transform: scale(1.15); background: rgba(241,196,15,0.8); box-shadow: 0 0 30px #f1c40f; }
+            100% { transform: scale(1); background: rgba(0,0,0,0.6); }
+        }
+
+        .timer-box {
+            font-size: 2.6rem;
+            font-weight: 900;
+            color: #ff3333;
+            text-shadow: 0 0 10px rgba(255,51,51,0.6);
+        }
+
+        /* 下分屏 */
+        .bottom-panel {
+            flex: 5.5;
+            background: rgba(15, 15, 15, 0.98);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            justify-content: space-between;
+        }
+
+        .question-area {
+            background: #222;
+            border-radius: 10px;
+            padding: 20px;
+            font-size: 1.65rem;
+            min-height: 110px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-left: 8px solid var(--primary);
+            line-height: 1.6;
+        }
+
+        .blank-space {
+            display: inline-block;
+            min-width: 180px;
+            border-bottom: 4px solid var(--primary);
+            margin: 0 12px;
+            text-align: center;
+            color: #51ff00;
+            font-weight: bold;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .option-btn {
+            background: #2c2c2c;
+            border: 2px solid #555;
+            color: var(--text-light);
+            font-size: 1.35rem;
+            padding: 16px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .option-btn.selected {
+            border-color: #51ff00;
+            background: rgba(81, 255, 0, 0.12);
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 12px;
+            gap: 20px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 15px;
+            font-size: 1.6rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .btn-cancel { background: #555; color: white; }
+        .btn-confirm { background: #27ae60; color: white; }
+
+        /* 遮罩組合 */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 500;
+        }
+
+        #penalty-overlay { background: rgba(192, 41, 43, 0.95); }
+        #pause-overlay { background: rgba(0, 0, 0, 0.9); }
+
+        .overlay-title {
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: white;
+            text-shadow: 3px 3px 10px black;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        /* 結算畫面 */
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 80%;
+            background: rgba(0,0,0,0.8);
+            padding: 25px;
+            border-radius: 12px;
+            border: 3px solid var(--primary);
+            font-size: 1.5rem;
+            margin-bottom: 25px;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 2px solid #333;
+            padding: 10px 0;
+        }
+
+        .ending-box {
+            background: rgba(241, 196, 15, 0.08);
+            border: 3px dashed var(--primary);
+            padding: 25px;
+            border-radius: 10px;
+            width: 80%;
+            text-align: center;
+            font-size: 1.5rem;
+            line-height: 1.7;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="utility-bar">
+        <button class="util-btn" id="btn-music-toggle" onclick="toggleMusic()">🎵 音樂: 關</button>
+        <button class="util-btn" id="btn-pause-toggle" onclick="togglePause()" style="display:none;">⏸️ 暫停遊戲</button>
+        <button class="util-btn" onclick="toggleFullScreen()">Fullscreen 全屏</button>
+    </div>
+
+    <!-- 暫停遮罩 -->
+    <div id="pause-overlay" class="overlay">
+        <div class="overlay-title">⏸️ 遊戲暫停中</div>
+        <button class="btn-large" onclick="togglePause()">▶️ 恢復遊玩</button>
+    </div>
+
+    <!-- 答錯處罰遮罩 -->
+    <div id="penalty-overlay" class="overlay">
+        <div class="overlay-title">⚠️ 違反紀律！暫停受訓 ⚠️</div>
+        <div id="penalty-timer" style="font-size: 3rem; font-weight: 900;">2</div>
+    </div>
+
+    <!-- 1. 開始畫面 -->
+    <div id="screen-start" class="screen active">
+        <h1>⚔️ 歐洲騎士成長記 🛡️</h1>
+        <button class="btn-large" onclick="initAudioAndGo('screen-intro')">進入遊戲</button>
+    </div>
+
+    <!-- 2. 遊戲說明 -->
+    <div id="screen-intro" class="screen">
+        <h1>📜 騎士的考核準則</h1>
+        <div class="intro-box">
+            根據中古歐洲歷史指引，小貴族子弟必須經歷嚴格考核！<br><br>
+            ❶ <strong>成長修煉期（童僕、侍從、準備冊封）：</strong>各階段限時 <strong>30秒</strong>，必須答對 <strong>5 題</strong> 才能晉升！答錯會被<strong>鎖定罰停 2 秒</strong>。<br>
+            ❷ <strong>成爲騎士（終極生存戰）：</strong>進入 <strong>1分鐘</strong> 考驗，背景音樂將轉為激昂戰鼓。此時你只有 <strong>3次</strong> 犯錯機會，題目將考驗你在利益、權力、背叛前的抉擇。堅持生存到時間歸零，將根據你的「實質戰功」授予最終對應的歷史騎士頭銜！
+        </div>
+        <button class="btn-large" onclick="goToScreen('screen-select')">選擇徽章</button>
+    </div>
+
+    <!-- 3. 角色標誌選擇 -->
+    <div id="screen-select" class="screen">
+        <h1>🦁 選擇你的家族徽章 🦅</h1>
+        <div class="crest-container">
+            <div class="crest-card" onclick="selectCharacter('🦁')">
+                <div class="crest-icon">🦁</div>
+                <h2>獅心家族</h2>
+                <p style="color:#aaa; margin-top:5px;">象徵戰場上的無畏勇氣</p>
+            </div>
+            <div class="crest-card" onclick="selectCharacter('🦅')">
+                <div class="crest-icon">🦅</div>
+                <h2>飛鷹家族</h2>
+                <p style="color:#aaa; margin-top:5px;">象徵宮廷與戰略的智慧</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 主遊戲畫面 -->
+    <div id="screen-game" class="screen" style="padding:0;">
+        <div class="game-layout">
+            <div class="top-panel">
+                <div class="status-left">
+                    <div class="info-dashboard">
+                        <div class="info-block">
+                            <div class="info-label">目前身份</div>
+                            <div id="player-identity" class="info-value">童僕</div>
+                        </div>
+                        <div class="info-block">
+                            <div class="info-label">總得分</div>
+                            <div id="player-score" class="info-value" style="color:#f1c40f;">0</div>
+                        </div>
+                        <div class="info-block">
+                            <div class="info-label">Combo 連擊</div>
+                            <div id="player-combo" class="info-value" style="color:#ff4d4d;">0</div>
+                        </div>
+                    </div>
+                    <div class="progress-row">
+                        <span id="exp-label" style="font-weight:bold;">本階考核進度:</span>
+                        <div class="exp-container">
+                            <div id="exp-bar" class="exp-bar"></div>
+                        </div>
+                        <span id="exp-text" style="font-weight:bold; min-width:80px; text-align:right;">0 / 5</span>
+                    </div>
+                </div>
+                <div class="status-right">
+                    <div id="player-avatar" class="avatar-container">🦁</div>
+                    <div id="timer" class="timer-box">⏱️ 30s</div>
+                </div>
+            </div>
+
+            <div class="bottom-panel">
+                <div id="question-text" class="question-area">載入考驗中...</div>
+
+                <div class="options-grid">
+                    <button class="option-btn" id="opt-0" onclick="clickOption(0)"><span style="color:var(--primary); font-weight:bold;">A.</span> <span class="opt-val"></span></button>
+                    <button class="option-btn" id="opt-1" onclick="clickOption(1)"><span style="color:var(--primary); font-weight:bold;">B.</span> <span class="opt-val"></span></button>
+                    <button class="option-btn" id="opt-2" onclick="clickOption(2)"><span style="color:var(--primary); font-weight:bold;">C.</span> <span class="opt-val"></span></button>
+                    <button class="option-btn" id="opt-3" onclick="clickOption(3)"><span style="color:var(--primary); font-weight:bold;">D.</span> <span class="opt-val"></span></button>
+                </div>
+
+                <div class="control-row">
+                    <button class="action-btn btn-cancel" onclick="cancelSelection()">❌ 取消重選</button>
+                    <button class="action-btn btn-confirm" onclick="confirmAnswer()">✅ 確定提交</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 結算畫面 -->
+    <div id="screen-result" class="screen">
+        <h1 id="result-title">👑 騎士生涯終結 👑</h1>
+        <div class="result-grid">
+            <div class="result-item"><span>最終歷史身份:</span><span id="res-identity" style="color:var(--primary); font-weight:bold;">-</span></div>
+            <div class="result-item"><span>榮譽總得分:</span><span id="res-score" style="color:#f1c40f; font-weight:bold;">0</span></div>
+            <div class="result-item"><span>騎士期立功題數:</span><span id="res-knight-correct" style="color:var(--success); font-weight:bold;">0</span></div>
+            <div class="result-item"><span>累計答錯題數:</span><span id="res-wrong" style="color:var(--danger); font-weight:bold;">0</span></div>
+        </div>
+        <div class="ending-box" id="res-ending">結局評語生成中...</div>
+        <button class="btn-large" onclick="restartGame()" style="margin-top:25px;">重新挑戰</button>
+    </div>
+</div>
+
+<script>
+    const STAGES = {
+        PAGE: "童僕",
+        SQUIRE: "侍從",
+        PRE_KNIGHT: "準備冊封",
+        KNIGHT: "成爲騎士"
+    };
+
+    const QUESTION_BANK = {
+        PAGE: [
+            { q: "中古歐洲封建體制下，貴族子弟約在___歲被送到大領主城堡開始擔任「童僕」。", options: [{t:"7 歲", c:true}, {t:"14 歲", c:false}, {t:"18 歲", c:false}, {t:"21 歲", c:false}] },
+            { q: "童僕在城堡中的核心任務是伺候領主與夫人，並學習宮廷禮儀與___。", options: [{t:"研讀宗教與基本識字", c:true}, {t:"修習重裝騎兵衝鋒戰術", c:false}, {t:"在溫室偷懶與摸魚", c:false}, {t:"練習操作大型投石機", c:false}] },
+            { q: "歷史研究顯示，童僕常透過遊玩___來磨練基礎的戰略與思考能力。", options: [{t:"西洋棋 (Chess)", c:true}, {t:"街頭聚眾賭博", c:false}, {t:"古羅馬角鬥格鬥", c:false}, {t:"修築城堡防禦城牆", c:false}] },
+            { q: "童僕若在日常侍奉時表現傲慢、學習偷懶，城堡教官將會給予___。", options: [{t:"嚴厲的鞭笞與紀律管教", c:true}, {t:"直接晉升為內廷總管", c:false}, {t:"賞賜金幣並特許放假", c:false}, {t:"免除未來所有的軍事訓練", c:false}] },
+            { q: "童僕必須協助基層雜務與清潔，這項安排主要是為了培養他們的___精神。", options: [{t:"謙遜與服從", c:true}, {t:"驕奢淫逸的貴族心態", c:false}, {t:"臨陣脫逃的怯懦特質", c:false}, {t:"目中無人的傲慢態度", c:false}] }
+        ],
+        SQUIRE: [
+            { q: "當子弟年滿___歲時，考核合格者能晉升為「侍從」，開始接受真正的軍事格鬥訓練。", options: [{t:"14 歲", c:true}, {t:"7 歲", c:false}, {t:"16 歲", c:false}, {t:"21 歲", c:false}] },
+            { q: "侍從最重要的日常戰場職責，是跟隨正式騎士出征，並負責___。", options: [{t:"保養與搬運騎士繁重的武器甲胄", c:true}, {t:"留在後方指揮萬人大軍", c:false}, {t:"幫敵軍編織防禦盾牌", c:false}, {t:"在戰幔內睡覺逃避偵察", c:false}] },
+            { q: "為適應未來的重裝肉搏，侍從平日需身穿重鎧進行___等高強度練習。", options: [{t:"雙手劍術、長槍與騎馬擊刺", c:true}, {t:"宮廷刺繡、紡紗與茶道", c:false}, {t:"研究商業會計與高利貸", c:false}, {t:"逃避訓練並在馬廄賭博", c:false}] },
+            { q: "在實戰戰場上，若騎士不幸落馬陷於敵陣，合格的侍從應當___。", options: [{t:"冒死牽來備用戰馬上前營救", c:true}, {t:"趁亂偷走騎士的錢包向後方逃跑", c:false}, {t:"立刻向敵軍舉手投降以求自保", c:false}, {t:"假裝眼花並躲在樹後看熱鬧", c:false}] },
+            { q: "侍從必須全權負責照料騎士的___，因為這直接關係到戰場上的生死突圍。", options: [{t:"頂級戰馬與專用兵器", c:true}, {t:"寵物貓咪與觀賞盆栽", c:false}, {t:"絲綢禮服與珠寶首飾", c:false}, {t:"私人日記與宮廷情書", c:false}] }
+        ],
+        PRE_KNIGHT: [
+            { q: "在正式冊封為騎士的前夕，准騎士必須單獨在教堂內進行___以祈求心靈純潔。", options: [{t:"徹夜守夜祈禱與懺悔過錯", c:true}, {t:"通宵舉辦奢華的飲酒狂歡派對", c:false}, {t:"密謀串聯敵國顛覆現任領主", c:false}, {t:"拒絕一切基督教聖禮宣誓", c:false}] },
+            { q: "冊封典禮前，准騎士必須進行「沐浴淨身」，這在中古宗教文化中具有___的象徵。", options: [{t:"洗去過去的罪惡，重獲純潔", c:true}, {t:"單純清洗長年訓練累積的污垢", c:false}, {t:"向全城炫耀進口香精與財富", c:false}, {t:"向教會抗議繁文縟節", c:false}] },
+            { q: "正式冊封儀式上，領主會用長劍扁平的一面輕敲准騎士的肩膀，此項古禮稱為___。", options: [{t:"點肩禮 (Accolade)", c:true}, {t:"賜劍儀式", c:false}, {t:"覲見聖禮", c:false}, {t:"騎士之吻", c:false}] },
+            { q: "准騎士在冊封日清晨會披上純白色的袍子，這套歷史服飾代表___。", options: [{t:"無暇與純潔的靈魂品格", c:true}, {t:"戰場上流血犧牲的英勇決心", c:false}, {t:"對土地的謙卑與對死亡的無畏", c:false}, {t:"世俗極致的財富與權力階層", c:false}] },
+            { q: "在最神聖的宣誓程序中，准騎士必須手按聖經，公開發誓效忠天主與他的___。", options: [{t:"封建領主或最高國王", c:true}, {t:"敵對城堡的間諜密使", c:false}, {t:"跨國高利貸行商巨賈", c:false}, {t:"城堡中專職偷懶的廚師長", c:false}] }
+        ],
+        KNIGHT: [
+            { 
+                q: "【通敵判國抉擇】兩軍交戰前夕，敵對大公爵差人送來密信，許諾只要你在明天的圍城戰中帶兵「保持中立延誤合圍」，事後將封你為獨立伯爵並賜予三座城堡。你應當：", 
+                options: [
+                    {t:"嚴詞拒絕使者，當眾燒毀密信，連夜向領主回報並加固防線。", c:true}, 
+                    {t:"秘密收下信件並在戰鬥中稱病不出，企圖在兩大勢力中撈取政治好處。", c:false, p:"你選擇了背叛誓言。這嚴重觸犯了騎士美德的核心【忠誠】。你的通敵密信隨後被領主的密探截獲，你被當眾剝奪騎士爵位，依封建法處以最極酷的【五馬分屍】，家族封地全部充公！"}, 
+                    {t:"私下聯絡使者，表示願意直接開城門投降，但要求敵軍確保你個人的財產安全。", c:false, p:"你選擇了徹底投敵。你的怯懦與自私導致城堡陷落、無辜平民慘遭屠戮。你雖然活了下來，但被全歐洲視為「叛國者」，最終在無盡的唾棄與仇家追殺中【被斬首】於荒野！"}, 
+                    {t:"將此事秘而不宣，打算看明天哪一方佔優勢，再決定把兵力投向哪一邊。", c:false, p:"你試圖投機取巧，卻因戰場形勢瞬息萬變而導致己方左翼崩潰。你被憤怒的領主以「畏戰罪」當場逮捕，並在軍隊前被【褫奪盾徽、倒吊羞辱】致死！"}
+                ] 
+            },
+            { 
+                q: "【飢荒與防務貪污】國王委任你為邊境要塞的守備官。今年領地遭遇罕見大飢荒，富商們聯名向你行賄大批黃金，要求你「私下倒賣要塞的儲備軍糧」以謀取暴利。你應當：", 
+                options: [
+                    {t:"嚴懲行賄商人，依法開倉賑濟災民，並嚴格封鎖要塞軍糧。", c:true}, 
+                    {t:"收下黃金，並向國王謊稱軍糧因遭遇鼠患與潮濕而腐爛，縱容奸商哄抬糧價。", c:false, p:"你選擇了貪墨中飽私囊。這嚴重違背了騎士精神中的【廉潔與正義】。隨後敵軍突然來襲，要塞因缺糧僅堅守三天便被迫投降。國王震怒，你被押解至帝國廣場，處以【絞刑】並暴屍三日！"}, 
+                    {t:"與商人合夥，不僅倒賣軍糧，更徵收高額的「飢荒特別稅」來壓榨當地農奴。", c:false, p:"你墮落為徹頭徹尾的貪官。這徹底踐踏了騎士必須【保護弱小】的誓言。領地農奴發起大規模暴動，憤怒的起義軍攻破別墅，你被吊死在自己的穀倉大門上！"}, 
+                    {t:"拒絕黃金，但為了避免得罪地方勢力，對商人私下屯積平民糧食的行為睜一隻眼閉一隻眼。", c:false, p:"你的不作為導致成百上千的平民餓死在街頭。地方主教向教宗上書控訴你玩忽職守，你被【下達絕罰令（開除教籍）】，死後不得葬入聖地，孤立無援而終！"}
+                ] 
+            },
+            { 
+                q: "【同袍包庇與正義】你發現與你一同長大、情同手足的同袍騎士，在行軍途中違反禁令，殘忍洗劫了一座依附於教會的村莊並打傷了教士。他跪求你利用守備職權幫他「隱瞞罪行」。你應當：", 
+                options: [
+                    {t:"堅守正義，嚴厲拒絕包庇，親自將其拘捕並交由軍事法庭與教會公審。", c:true}, 
+                    {t:"基於兄弟情誼幫他作偽證，聲稱該村莊是遭到了流寇掠奪，與他無關。", c:false, p:"你選擇了私情而背棄了【正義】。受害教士向聖殿騎士團高層告狀，偽證被當場拆穿。你被判定為共犯，在全城矚目下被【折斷佩劍、剝奪騎士稱號】，終身流放成為乞丐！"}, 
+                    {t:"答應幫他隱瞞，但條件是他必須分給你一半洗劫得來的金銀財寶。", c:false, p:"你將靈魂出賣給了貪婪，徹底淪為強盜的幫兇。你的行徑敗露後，騎士團大法官宣判你犯下重罪，你被【褫奪貴族身份、抄沒家產】，並在監獄中終老！"}, 
+                    {t:"勸他趕緊帶兵逃跑成為流寇，自己則在領主面前拖延調查進度。", c:false, p:"你放走了罪犯，違反了對封建領主的效忠誓言。領主查明真相後，判定你犯有放縱罪，你被褫奪封地並【驅逐出境】，成為終身洗不掉恥辱的流浪漢！"}
+                ] 
+            },
+            { 
+                q: "【戰俘贖金與仁慈】你在戰役中親手俘獲了敵方一名年幼的伯爵繼承人，以及三十名毫無資產的平民僱傭兵。敵方只願意為小伯爵支付巨額贖金，並暗示你「自行處決那些無錢贖身的平民士兵」以節省糧食。你應當：", 
+                options: [
+                    {t:"拒絕屠殺，嚴格依照《騎士法》給予所有人基本口糧，並尋求公正的整體安置。", c:true}, 
+                    {t:"收下小伯爵的贖金，隨後下令將三十名毫無價值的平民俘虜全部斬首投江。", c:false, p:"你選擇了殘忍嗜殺。這嚴重違反了騎士精神最崇高德行——【仁慈與憐憫】。你的殘暴行徑激怒了敵國，在下一次戰役中你落入敵手，敵軍拒絕你的贖金，直接將你【斬首示眾】！"}, 
+                    {t:"將這三十名平民士兵當作廉價奴隸，強行販賣到東方的採石場做苦工至死。", c:false, p:"你將基督徒同胞貶為奴隸，徹底違反了教會法與武士榮譽。教宗對你下達了嚴厲的譴責，你所在的騎士團將你【永遠除名】，你的家族紋章被抹上污點！"}, 
+                    {t:"不給平民俘虜任何食物，將他們關在暗無天日的馬廄裡任其自生自滅、活活餓死。", c:false, p:"這種慢性虐殺俘虜的行徑被你的侍從記錄並公開，你被全歐洲貴族階層視為「毫无榮譽的惡棍」。你被剝奪參賽權，在孤立與羞辱中鬱鬱而終！"}
+                ] 
+            },
+            { 
+                q: "【弱小守護與榮譽】在守城戰的最關鍵時刻，敵軍即將破城。大批驚恐的平民孤兒與寡婦湧向你的騎士內堡尋求庇護，但這會大量消耗內堡僅存的防禦物資。你應當：", 
+                options: [
+                    {t:"大開堡門接納弱小，誓死率領親衛在內堡大門前戰至最後一人。", c:true}, 
+                    {t:"下令關閉內堡鐵門，任由門外的平民婦孺在敵軍的箭雨和鐵蹄下被屠殺。", c:false, p:"你選擇了怯懦與冷血。這徹底粉碎了騎士宣誓中【守護弱小】的誓詞。雖然你苟活了下來，但戰後國王判定你為「懦夫」，將你的騎士徽章【當眾砸碎】，你終身活在羞恥之中！"}, 
+                    {t:"強行將這些婦孺推到防線最前方充當「人肉盾牌」，為你的親衛爭取撤退時間。", c:false, p:"這種卑劣殘暴的行徑踐踏了人類文明的底線。你雖然成功逃脫，但激起了整個王國的公憤，國王下達【全歐通緝令】，你最終在斷頭台上結束了罪惡的一生！"}, 
+                    {t:"要求平民婦孺交出身上所有的衣物與隨身首飾，才允許她們進入內堡外圍。", c:false, p:"你在危難關頭趁火打劫，違反了【慷慨與榮譽】。內堡最終還是被攻破，你在戰俘營中被自己的侍從唾棄並告發，最終被敵軍依無德罪名【絞死】！"}
+                ] 
+            }
+        ]
+    };
+
+    let gameState = {
+        currentScreen: "screen-start",
+        identity: STAGES.PAGE,
+        score: 0,
+        combo: 0,
+        correctCount: 0,
+        wrongCount: 0,
+        knightWrongCount: 0,
+        knightCorrectCount: 0, // 新增：專門統計騎士階段的實質立功題數
+        
+        correctInStage: 0,
+        timer: 30,
+        timerInterval: null,
+        isPaused: false,
+        isPenaltyActive: false,
+        
+        stageQuestions: [],
+        currentQuestionIndex: 0,
+        selectedOptionIndex: null,
+        lastWrongPenaltyMsg: "",
+        
+        audioInitialized: false,
+        isMusicOn: false,
+        bgmInterval: null,
+        bgmIndex: 0
+    };
+
+    // --- 背景音樂：區分平時與騎士激昂戰鼓 ---
+    const BGM_NORMAL = [
+        261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23,
+        329.63, 392.00, 493.88, 392.00, 349.23, 440.00, 523.25, 440.00
+    ]; // 輕快大調琶音
+
+    const BGM_KNIGHT_EPIC = [
+        220.00, 220.00, 293.66, 329.63, 349.23, 329.63, 293.66, 440.00,
+        440.00, 392.00, 349.23, 329.63, 293.66, 220.00, 261.63, 220.00
+    ]; // 激昂悲壯的小調進行曲（戰鼓催動感）
+
+    let audioCtx = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            gameState.audioInitialized = true;
+        }
+    }
+
+    function playTone(freq, type, duration, vol = 0.1) {
+        if (!audioCtx || audioCtx.state === 'suspended') return;
+        try {
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        } catch(e) {}
+    }
+
+    function startBGMLoop() {
+        if (gameState.bgmInterval) clearInterval(gameState.bgmInterval);
+        gameState.bgmInterval = setInterval(() => {
+            if (!gameState.isMusicOn || gameState.isPaused || gameState.isPenaltyActive || 
+                gameState.currentScreen === "screen-start" || gameState.currentScreen === "screen-result") {
+                return;
+            }
+            
+            // 修正點：根據身分動態改變音樂情緒與波形
+            let isKnight = (gameState.identity === STAGES.KNIGHT);
+            let freq = isKnight ? BGM_KNIGHT_EPIC[gameState.bgmIndex] : BGM_NORMAL[gameState.bgmIndex];
+            let waveType = isKnight ? "sawtooth" : "triangle"; // 騎士階段改用激昂的鋸齒波
+            let vol = isKnight ? 0.04 : 0.025; // 騎士期略微提高音量增強逼真感
+            let duration = isKnight ? 0.14 : 0.18;
+
+            playTone(freq, waveType, duration, vol); 
+            gameState.bgmIndex = (gameState.bgmIndex + 1) % 16;
+        }, 180); 
+    }
+
+    function toggleMusic() {
+        initAudio();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        
+        gameState.isMusicOn = !gameState.isMusicOn;
+        let btn = document.getElementById("btn-music-toggle");
+        if (gameState.isMusicOn) {
+            btn.innerText = "🎵 音樂: 開";
+            btn.style.background = "var(--success)";
+            btn.style.color = "white";
+        } else {
+            btn.innerText = "🎵 音樂: 關";
+            btn.style.background = "rgba(0,0,0,0.7)";
+            btn.style.color = "var(--primary)";
+        }
+    }
+
+    function soundClick() { playTone(440, "sine", 0.06, 0.08); }
+    function soundCorrect() { 
+        playTone(523.25, "sine", 0.08, 0.12);
+        setTimeout(() => playTone(659.25, "sine", 0.08, 0.12), 70);
+        setTimeout(() => playTone(783.99, "sine", 0.12, 0.12), 140);
+    }
+    function soundWrong() { playTone(150.00, "sawtooth", 0.4, 0.15); }
+    function soundLevelUp() {
+        let notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((f, i) => setTimeout(() => playTone(f, "square", 0.15, 0.08), i * 80));
+    }
+    function soundVictory() {
+        let base = 523.25;
+        [0, 4, 7, 12, 7, 12].forEach((p, i) => {
+            setTimeout(() => playTone(base * Math.pow(2, p/12), "sine", 0.35, 0.15), i * 150);
+        });
+    }
+    function soundDefeat() {
+        let base = 261.63;
+        [0, -2, -5, -7].forEach((p, i) => {
+            setTimeout(() => playTone(base * Math.pow(2, p/12), "sawtooth", 0.4, 0.15), i * 200);
+        });
+    }
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function initAudioAndGo(screenId) {
+        initAudio();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        gameState.isMusicOn = true; 
+        let btn = document.getElementById("btn-music-toggle");
+        btn.innerText = "🎵 音樂: 開";
+        btn.style.background = "var(--success)";
+        btn.style.color = "white";
+        
+        soundClick();
+        startBGMLoop();
+        goToScreen(screenId);
+    }
+
+    function goToScreen(screenId) {
+        document.getElementById(gameState.currentScreen).classList.remove("active");
+        document.getElementById(screenId).classList.add("active");
+        gameState.currentScreen = screenId;
+    }
+
+    function toggleFullScreen() {
+        soundClick();
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => {});
+        } else {
+            document.exitFullscreen();
+        }
+    }
+
+    function togglePause() {
+        if (gameState.currentScreen !== "screen-game" || gameState.isPenaltyActive) return;
+        soundClick();
+        gameState.isPaused = !gameState.isPaused;
+        
+        let pauseOverlay = document.getElementById("pause-overlay");
+        let btnToggle = document.getElementById("btn-pause-toggle");
+        
+        if (gameState.isPaused) {
+            pauseOverlay.style.display = "flex";
+            btnToggle.innerText = "▶️ 恢復遊戲";
+        } else {
+            pauseOverlay.style.display = "none";
+            btnToggle.innerText = "⏸️ 暫停遊戲";
+        }
+    }
+
+    function selectCharacter(crest) {
+        soundClick();
+        document.getElementById("player-avatar").innerText = crest;
+        document.getElementById("btn-pause-toggle").style.display = "block";
+        
+        gameState.identity = STAGES.PAGE;
+        gameState.score = 0;
+        gameState.combo = 0;
+        gameState.correctCount = 0;
+        gameState.wrongCount = 0;
+        gameState.knightWrongCount = 0;
+        gameState.knightCorrectCount = 0;
+        
+        setupStageQuestions();
+        goToScreen("screen-game");
+        startTimerLogic();
+    }
+
+    function setupStageQuestions() {
+        let pool = [];
+        if (gameState.identity === STAGES.PAGE) pool = QUESTION_BANK.PAGE;
+        else if (gameState.identity === STAGES.SQUIRE) pool = QUESTION_BANK.SQUIRE;
+        else if (gameState.identity === STAGES.PRE_KNIGHT) pool = QUESTION_BANK.PRE_KNIGHT;
+        else pool = QUESTION_BANK.KNIGHT;
+
+        let copied = JSON.parse(JSON.stringify(pool));
+        shuffle(copied);
+        copied.forEach(q => shuffle(q.options));
+
+        gameState.stageQuestions = copied;
+        gameState.currentQuestionIndex = 0;
+        gameState.correctInStage = 0;
+        gameState.selectedOptionIndex = null;
+        
+        if (gameState.identity === STAGES.KNIGHT) {
+            gameState.timer = 60; // 騎士期一分鐘終極考驗
+        } else {
+            gameState.timer = 30; 
+        }
+
+        updateUIElements();
+        loadQuestionData();
+    }
+
+    function loadQuestionData() {
+        gameState.selectedOptionIndex = null;
+        if (gameState.currentQuestionIndex >= gameState.stageQuestions.length) {
+            let pool = (gameState.identity === STAGES.PAGE) ? QUESTION_BANK.PAGE :
+                       (gameState.identity === STAGES.SQUIRE) ? QUESTION_BANK.SQUIRE :
+                       (gameState.identity === STAGES.PRE_KNIGHT) ? QUESTION_BANK.PRE_KNIGHT : QUESTION_BANK.KNIGHT;
+            let copied = JSON.parse(JSON.stringify(pool));
+            shuffle(copied);
+            copied.forEach(q => shuffle(q.options));
+            gameState.stageQuestions = copied;
+            gameState.currentQuestionIndex = 0;
+        }
+
+        let currentQ = gameState.stageQuestions[gameState.currentQuestionIndex];
+        let htmlText = currentQ.q.replace(/___/g, `<span class="blank-space" id="blank-target">______</span>`);
+        document.getElementById("question-text").innerHTML = htmlText;
+
+        for (let i = 0; i < 4; i++) {
+            let btn = document.getElementById(`opt-${i}`);
+            btn.querySelector(".opt-val").innerText = currentQ.options[i].t;
+            btn.classList.remove("selected");
+        }
+    }
+
+    function clickOption(idx) {
+        if (gameState.isPaused || gameState.isPenaltyActive) return;
+        soundClick();
+        gameState.selectedOptionIndex = idx;
+        
+        for(let i=0; i<4; i++) document.getElementById(`opt-${i}`).classList.remove("selected");
+        document.getElementById(`opt-${idx}`).classList.add("selected");
+
+        let currentQ = gameState.stageQuestions[gameState.currentQuestionIndex];
+        let targetBlank = document.getElementById("blank-target");
+        if (targetBlank) targetBlank.innerText = currentQ.options[idx].t;
+    }
+
+    function cancelSelection() {
+        if (gameState.isPaused || gameState.isPenaltyActive) return;
+        soundClick();
+        gameState.selectedOptionIndex = null;
+        let targetBlank = document.getElementById("blank-target");
+        if (targetBlank) targetBlank.innerText = "______";
+        for(let i=0; i<4; i++) document.getElementById(`opt-${i}`).classList.remove("selected");
+    }
+
+    function confirmAnswer() {
+        if (gameState.isPaused || gameState.isPenaltyActive) return;
+        if (gameState.selectedOptionIndex === null) {
+            alert("請先點選一個選項再提交！");
+            return;
+        }
+
+        let currentQ = gameState.stageQuestions[gameState.currentQuestionIndex];
+        let chosenOpt = currentQ.options[gameState.selectedOptionIndex];
+
+        if (chosenOpt.c === true) {
+            soundCorrect();
+            gameState.correctCount++;
+            gameState.combo++;
+            gameState.score += (50 * gameState.combo);
+            
+            if (gameState.identity !== STAGES.KNIGHT) {
+                gameState.correctInStage++;
+                if (gameState.correctInStage >= 5) { 
+                    triggerLevelUp();
+                    return;
+                }
+            } else {
+                gameState.knightCorrectCount++; // 專門累加騎士期戰功
+            }
+            
+            gameState.currentQuestionIndex++;
+            updateUIElements();
+            loadQuestionData();
+        } else {
+            soundWrong();
+            gameState.wrongCount++;
+            gameState.combo = 0;
+
+            if (gameState.identity === STAGES.KNIGHT) {
+                gameState.knightWrongCount++;
+                gameState.lastWrongPenaltyMsg = chosenOpt.p || "你違反了核心騎士精神。";
+                
+                if (gameState.knightWrongCount >= 3) { // 3次機會用完即悲慘結局
+                    endGame(false, gameState.lastWrongPenaltyMsg);
+                    return;
+                }
+                gameState.currentQuestionIndex++;
+                updateUIElements();
+                loadQuestionData();
+            } else {
+                triggerPenaltyTwoSeconds(); 
+            }
+        }
+    }
+
+    function triggerPenaltyTwoSeconds() {
+        gameState.isPenaltyActive = true;
+        let penaltyOverlay = document.getElementById("penalty-overlay");
+        let penaltyTimer = document.getElementById("penalty-timer");
+        
+        penaltyOverlay.style.display = "flex";
+        let count = 2;
+        penaltyTimer.innerText = count;
+
+        let pInterval = setInterval(() => {
+            count--;
+            penaltyTimer.innerText = count;
+            if (count <= 0) {
+                clearInterval(pInterval);
+                penaltyOverlay.style.display = "none";
+                gameState.isPenaltyActive = false;
+                
+                gameState.currentQuestionIndex++;
+                updateUIElements();
+                loadQuestionData();
+            }
+        }, 1000);
+    }
+
+    function triggerLevelUp() {
+        soundLevelUp();
+        
+        let avatarBox = document.getElementById("player-avatar");
+        avatarBox.classList.add("flash-active");
+        setTimeout(() => avatarBox.classList.remove("flash-active"), 1300);
+
+        let container = document.getElementById("game-container");
+        if (gameState.identity === STAGES.PAGE) {
+            gameState.identity = STAGES.SQUIRE;
+            container.style.borderColor = "var(--border-squire)";
+            container.style.boxShadow = "0 0 30px var(--border-squire)";
+            alert("✨【階級晉升】✨\n恭喜通過「童僕」考驗，晉升為【侍從排位】！開始重裝武藝修煉！");
+        } else if (gameState.identity === STAGES.SQUIRE) {
+            gameState.identity = STAGES.PRE_KNIGHT;
+            container.style.borderColor = "var(--border-preknight)";
+            container.style.boxShadow = "0 0 35px var(--border-preknight)";
+            alert("✨【階級晉升】✨\n恭喜通過「侍從」考驗，晉升為【準備冊封排位】！即將入聖堂通宵守夜祈禱！");
+        } else if (gameState.identity === STAGES.PRE_KNIGHT) {
+            gameState.identity = STAGES.KNIGHT;
+            container.classList.add("gold-glow");
+            alert("👑【榮譽冊封：正式騎士】👑\n點肩禮完成！音樂切換！接下來進入一分鐘的【騎士精神終極生存考驗】，共有三次犯錯機會，戰功（答對題數）將決定你最終的歷史頭銜，祝武運昌隆！");
+        }
+
+        setupStageQuestions();
+    }
+
+    function startTimerLogic() {
+        clearInterval(gameState.timerInterval);
+        gameState.timerInterval = setInterval(() => {
+            if (gameState.isPaused || gameState.isPenaltyActive) return;
+
+            gameState.timer--;
+            document.getElementById("timer").innerText = `⏱️ ${gameState.timer}s`;
+
+            if (gameState.timer <= 0) {
+                clearInterval(gameState.timerInterval);
+                
+                if (gameState.identity === STAGES.KNIGHT) {
+                    endGame(true); // 順利撐過一分鐘騎士考驗 -> 美好結局（依戰功結算頭銜）
+                } else {
+                    endGame(false, `因你未能在規定的 30 秒內答對 5 題完成階段考核。教官判定你【缺乏毅力與武藝生疏】，你被逐出城堡，未能成爲騎士！`);
+                }
+            }
+        }, 1000);
+    }
+
+    function updateUIElements() {
+        document.getElementById("player-identity").innerText = gameState.identity;
+        document.getElementById("player-score").innerText = gameState.score;
+        document.getElementById("player-combo").innerText = gameState.combo;
+
+        let expBar = document.getElementById("exp-bar");
+        let expText = document.getElementById("exp-text");
+        let expLabel = document.getElementById("exp-label");
+
+        if (gameState.identity === STAGES.KNIGHT) {
+            expLabel.innerText = "騎士美德考驗生存戰:";
+            expBar.style.width = "100%";
+            expBar.style.background = "linear-gradient(90deg, #f1c40f, #ff4d4d)";
+            expText.innerText = `剩餘犯錯機會: ${3 - gameState.knightWrongCount} 次`;
+        } else {
+            expLabel.innerText = "本階考核進度:";
+            let pct = (gameState.correctInStage / 5) * 100;
+            expBar.style.width = `${pct}%`;
+            expBar.style.background = "linear-gradient(90deg, #3498db, #2ecc71)";
+            expText.innerText = `${gameState.correctInStage} / 5 題`;
+        }
+    }
+
+    // --- 終極結算與高信度歷史頭銜分級 ---
+    function endGame(isSuccess, customizedReason = "") {
+        clearInterval(gameState.timerInterval);
+        document.getElementById("btn-pause-toggle").style.display = "none";
+        
+        document.getElementById("res-score").innerText = gameState.score;
+        document.getElementById("res-knight-correct").innerText = gameState.knightCorrectCount;
+        document.getElementById("res-wrong").innerText = gameState.wrongCount;
+
+        let title = document.getElementById("result-title");
+        let endingBox = document.getElementById("res-ending");
+        let resIdentity = document.getElementById("res-identity");
+
+        if (isSuccess) {
+            soundVictory();
+            title.innerHTML = "🎉 傳奇騎士史詩完結 🎉";
+            endingBox.style.color = "#2ecc71";
+
+            // 修正點：根據騎士期立功答對題數給予相應中古歷史核心頭銜
+            if (gameState.knightCorrectCount === 0) {
+                resIdentity.innerText = "下級騎士 (Knight Bachelor)";
+                endingBox.innerHTML = "<strong>【普通結局 - 平庸的生涯】</strong><br>你成功在一分鐘的風暴中保全了性命，但因為在正式成為騎士後「沒有建立任何亮眼的戰功」，最後封建法庭只能給予你最低階的<strong>「下級騎士」</strong>稱號。你沒有權力在戰場上打出自己的獨立方旗，只能依附在大領主帳下充當普通的重騎兵，在歷史的洪流中默默無聞。";
+            } else if (gameState.knightCorrectCount <= 2) {
+                resIdentity.innerText = "修士會騎士 (Knight of Military Orders)";
+                endingBox.innerHTML = "<strong>【守序結局 - 鐵血的戒律】</strong><br>你在利益與道德抉擇中表現沉穩，獲得教區青睞，被引薦加入了著名的宗教軍事騎士團（如聖殿騎士團或醫院騎士團）。作為一名<strong>「修士會騎士」</strong>，你恪守清規與戒律，在十字軍東征的戰場前線頂住了最猛烈的衝鋒，成為王國防線上最堅實的鋼鐵中流砥柱！";
+            } else if (gameState.knightCorrectCount <= 4) {
+                resIdentity.innerText = "王國方旗騎士 (Knight Banneret)";
+                endingBox.innerHTML = "<strong>【輝煌結局 - 方旗揚威】</strong><br>戰功彪炳！你在多場突發事件中展現了高尚的騎士德行與過人的戰略眼光。國王在戰場上親自割去你燕尾旗的尖角，將其升格為高級的<strong>「方旗騎士」</strong>。你現在擁有了徵召其他下級騎士與大批長弓手的特權，能率領獨立軍隊名震一方！";
+            } else {
+                resIdentity.innerText = "最高榮譽・嘉德王室騎士 (Knight of the Garter)";
+                endingBox.innerHTML = "<strong>【傳奇結局 - 帝國的至高冠冕】</strong><br>無懈可擊的靈魂！你完美通過了所有關乎靈魂、廉潔與忠誠的極限考核。國王親自將象徵英格蘭最高榮譽的藍色嘉德帶繫在你的膝下，冊封你為至高無上的<strong>「嘉德王室騎士」</strong>。你名列帝國圓桌的核心決策圈，獲封富庶世襲領地，你的名字被編入不朽的史詩，千古流傳！";
+            }
+        } else {
+            soundDefeat();
+            title.innerHTML = "💀 騎士生涯悲慘落幕 💀";
+            resIdentity.innerText = "被除名的墮落者";
+            endingBox.innerText = customizedReason;
+            endingBox.style.color = "#ff4d4d";
+        }
+
+        goToScreen("screen-result");
+    }
+
+    function restartGame() {
+        soundClick();
+        let container = document.getElementById("game-container");
+        container.classList.remove("gold-glow");
+        container.style.borderColor = "var(--border-page)";
+        container.style.boxShadow = "0 0 35px rgba(0,0,0,0.9)";
+        goToScreen("screen-start");
+    }
+</script>
+
+</body>
+</html>
